@@ -16,7 +16,7 @@ from typing import Any, Iterator, Mapping, Sequence
 from .ports import PORT_NAME, LinComb, Port, is_input
 from .specs import Costs, Ratio, Size, State
 
-KINDS = ("source", "sink", "process", "storage", "bus")
+KINDS = ("source", "sink", "converter", "storage", "bus")
 BALANCE = ("eq", "ineq", "open")
 
 
@@ -40,12 +40,12 @@ class Component:
 
 
 class Standard(Component):
-    """A standard component: source, sink, process, storage or bus.
+    """A standard component: source, sink, converter, storage or bus.
 
     Parameters
     ----------
     kind
-        ``"source"`` (outputs only), ``"sink"`` (inputs only), ``"process"``
+        ``"source"`` (outputs only), ``"sink"`` (inputs only), ``"converter"``
         (inputs and outputs), ``"storage"`` (states, inputs and outputs of one
         vector) or ``"bus"`` (at least three ports of one vector).
     ports
@@ -123,7 +123,7 @@ class Standard(Component):
             raise ValueError(f"{n}: a source has only outputs")
         if self.kind == "sink" and outs:
             raise ValueError(f"{n}: a sink has only inputs")
-        if self.kind in ("process", "storage") and (not ins or not outs):
+        if self.kind in ("converter", "storage") and (not ins or not outs):
             raise ValueError(f"{n}: a {self.kind} needs at least one input and output")
         if self.kind == "storage" and not self.states:
             raise ValueError(f"{n}: a storage needs at least one state")

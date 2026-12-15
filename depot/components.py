@@ -89,7 +89,7 @@ def pvp(P: dict, t: float, ctx: Context) -> Custom:
         for a in range(3)
     ]
     pvi = Standard(
-        "PVI", "process",
+        "PVI", "converter",
         {"u1": Other("PVA1.y1"), "u2": Other("PVA2.y1"), "u3": Other("PVA3.y1"),
          "y1": LinComb(E, {"u1": pi["eta"], "u2": pi["eta"], "u3": pi["eta"]},
                        bounded=True)},
@@ -102,7 +102,7 @@ def bess(P: dict, t: float) -> Custom:
     """Battery energy storage system, the worked example of section Case study."""
     pb, pc_ = P["BATT"], P["PC"]
     pc = Standard(
-        "PC", "process",
+        "PC", "converter",
         {"u1": FC(E), "y1": FC(E),
          "u2": LinComb(E, {"y1": 1 / pc_["eta_dch"]}),
          "y2": LinComb(E, {"u1": pc_["eta_chg"]})},
@@ -194,7 +194,7 @@ def elys(P: dict, t: float) -> Standard:
     p = P["ELYS"]
     h2 = p["eta_el"] / H2_HHV  # kg of hydrogen per kWh of electricity
     return Standard(
-        "ELYS", "process",
+        "ELYS", "converter",
         {"u1": FC(E),
          "u2": LinComb(W, {"u1": p["water_per_h2"] * h2}),
          "y1": LinComb(H2, {"u1": h2}),
@@ -207,7 +207,7 @@ def elys(P: dict, t: float) -> Standard:
 def hcmp1(P: dict, t: float) -> Standard:
     p = P["HCMP1"]
     return Standard(
-        "HCMP1", "process",
+        "HCMP1", "converter",
         {"u1": Other("ELYS.y1"),
          "u2": LinComb(E, {"u1": p["e_per_kg"]}),
          "y1": LinComb(H2, {"u1": 1.0})},
@@ -228,7 +228,7 @@ def htnk(P: dict, t: float) -> Standard:
 def hcmp2(P: dict, t: float) -> Standard:
     p = P["HCMP2"]
     return Standard(
-        "HCMP2", "process",
+        "HCMP2", "converter",
         {"y1": Other("HSLS.u1"),
          "u1": LinComb(H2, {"y1": 1.0}),
          "u2": LinComb(E, {"u1": p["e_per_kg"]})},
@@ -257,7 +257,7 @@ def ggi(P: dict, t: float) -> Standard:
 def fcs(P: dict, t: float) -> Standard:
     p = P["FCS"]
     return Standard(
-        "FCS", "process",
+        "FCS", "converter",
         {"y1": FC(E),
          "u1": LinComb(H2, {"y1": 1 / p["eta_el"] / H2_HHV}),
          "y2": LinComb(HEAT, {"y1": p["eta_ht"] * (1 - p["eta_el"]) / p["eta_el"]}),
@@ -271,7 +271,7 @@ def fcs(P: dict, t: float) -> Standard:
 def ocmp(P: dict, t: float) -> Standard:
     p = P["OCMP"]
     return Standard(
-        "OCMP", "process",
+        "OCMP", "converter",
         {"u1": Other("ELYS.y2", bounded=True),
          "u2": LinComb(E, {"u1": p["e_per_kg"]}),
          "y1": LinComb(O2, {"u1": 1.0})},
@@ -301,7 +301,7 @@ def osls(P: dict, t: float, ctx: Context) -> Standard:
 def dmn(P: dict, t: float) -> Standard:
     p = P["DMN"]
     return Standard(
-        "DMN", "process",
+        "DMN", "converter",
         {"y1": Other("ELYS.u2"),
          "u1": LinComb(W, {"y1": p["water_per_product"]}),
          "u2": LinComb(E, {"u1": p["e_per_kg"]})},
@@ -336,7 +336,7 @@ def rcs(P: dict, t: float, ctx: Context) -> Custom:
         size=Size.by_profile(s_max=pr["s_max"]), costs=_costs(pr), label="Rain",
     )  # fmt: skip
     wpmp = Standard(
-        "WPMP", "process",
+        "WPMP", "converter",
         {"y1": FC(W), "u1": LinComb(W, {"y1": 1.0}),
          "u2": LinComb(E, {"y1": pp["e_per_kg"]})},
         size=Size.max_of("u2"), costs=_costs(pp), label="Water pump",

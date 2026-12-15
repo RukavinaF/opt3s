@@ -125,7 +125,7 @@ and `result.costs()` the cost terms of every component.
 
 | Object | Meaning |
 |---|---|
-| `Standard(name, kind, ports, ...)` | a component of kind `"source"`, `"sink"`, `"process"`, `"storage"`, or `"bus"` |
+| `Standard(name, kind, ports, ...)` | a component of kind `"source"`, `"sink"`, `"converter"`, `"storage"`, or `"bus"` |
 | `Custom(name, components, ports=...)` | a component composed of other components, with optional size ratios (`Ratio`) |
 | `Hub(name, components)` | the energy hub, i.e., the top-level custom component |
 | `FC`, `UC` | port that is a free decision variable, or a given profile (uncontrollable) |
