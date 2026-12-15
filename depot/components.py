@@ -106,7 +106,7 @@ def bess(P: dict, t: float) -> Custom:
         {"u1": FC(E), "y1": FC(E),
          "u2": LinComb(E, {"y1": 1 / pc_["eta_dch"]}),
          "y2": LinComb(E, {"u1": pc_["eta_chg"]})},
-        size=Size.max_of("u1", "y1"), costs=_costs(pc_), label="Power converter",
+        size=Size.max_of_sum("u1", "y1"), costs=_costs(pc_), label="Power converter",
     )  # fmt: skip
     c_deg_use = pb["c_rpl"] / (2 * pb["n_cyc"] * pb["dod"])  # eq. (batt_c_deg_use)
     batt = Standard(
@@ -167,7 +167,7 @@ def egc(P: dict, t: float, ctx: Context, balance: str = "eq",
              "y1": Other("SUPP.u1", c_opr=p["fee_export"], peak=PeakBilling(p["c_peak_export"])),
              **_egc_loads()}  # fmt: skip
     if grid_ports:
-        size = Size.max_of("u1", "y1", s_exist=p["s_exist"], s_max=p["s_max"])
+        size = Size.max_of_sum("u1", "y1", s_exist=p["s_exist"], s_max=p["s_max"])
     else:
         del ports["u1"], ports["y1"]
         size, balance = Size.by_profile(s_exist=p["s_exist"], s_max=p["s_max"]), "open"

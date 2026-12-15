@@ -135,8 +135,10 @@ class TestR4(unittest.TestCase):
             self.assertEqual("u1" in hub["EGC"].ports, variant == "split")
             m = formulate(sc).model
             size[variant] = (m.nvars, m.ncons)
-        self.assertEqual(size["net"], (size["split"][0] - n, size["split"][1] + n))
-        self.assertEqual(size["free"], (size["split"][0], size["split"][1] + 2 * n))
+        # the EGC size is one constraint per instant in "split" (S >= u1 + y1),
+        # but two in the signed formulations (S >= P_grid, S >= -P_grid)
+        self.assertEqual(size["net"], (size["split"][0] - n, size["split"][1] + 2 * n))
+        self.assertEqual(size["free"], (size["split"][0], size["split"][1] + 3 * n))
         with self.assertRaisesRegex(ValueError, "egc_equality"):
             build_hub(base.replace(grid_exchange="net", egc_equality=False))
         with self.assertRaisesRegex(ValueError, "grid_exchange"):

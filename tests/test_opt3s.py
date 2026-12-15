@@ -181,7 +181,32 @@ class TestStatesSizesCosts(unittest.TestCase):
                                       "y2": Other("X.u1")}, t=1)  # fmt: skip
         res = run(Hub("h", [pv, sale, x, bus]))
         self.assertAlmostEqual(res.sizes().loc["PV", "S_total"], 3.0, places=6)
-        self.assertAlmostEqual(res.sizes().loc["PV", "S_new"], 2.0, places=6)
+        self.assertAlmostEqual(res.sizes().loc["PV", "S_inc"], 2.0, places=6)
+        self.assertAlmostEqual(res.sizes().loc["PV", "S_dec"], 0.0, places=6)
+        self.assertNotIn("PV_S_dec", res.built.model.variables)  # not reducible
+
+    def test_increase_and_decrease_of_existing_size(self):
+        # grid connection sized by its peak, 5 kW load, maintenance fee proportional to the size
+        def hub(s_exist):
+            h = grid_load_hub()
+            h["GRID"].size = Size.max_of("y1", s_exist=s_exist, reducible=True)
+            h["GRID"].costs = Costs(c_inv=2.0, c_div=-0.5, c_mnt=1.0)
+            return h
+
+        res = run(hub(3.0))  # too small: enlarged
+        s = res.sizes().loc["GRID"]
+        self.assertAlmostEqual(s["S_total"], 5.0, places=6)
+        self.assertAlmostEqual(s["S_inc"], 2.0, places=6)
+        self.assertAlmostEqual(s["S_dec"], 0.0, places=6)
+
+        res = run(hub(10.0))  # oversized: reduced, since the saved fee outweighs the decommissioning cost
+        s, k = res.sizes().loc["GRID"], res.costs().loc["GRID"]
+        self.assertAlmostEqual(s["S_total"], 5.0, places=6)
+        self.assertAlmostEqual(s["S_inc"], 0.0, places=6)
+        self.assertAlmostEqual(s["S_dec"], 5.0, places=6)
+        self.assertAlmostEqual(k["C_div"], -2.5, places=6)
+        self.assertAlmostEqual(k["C_mnt"], 5.0, places=6)
+        self.assertAlmostEqual(res.economics()["CAPEX"], 2.5, places=6)  # C_inv - C_div
 
     def test_degradation_prices(self):
         k = Costs(c_rpl=100, n_lt=8, degradation="cal")
@@ -199,6 +224,17 @@ class TestStatesSizesCosts(unittest.TestCase):
 
 
 class TestValidation(unittest.TestCase):
+    def test_divestment_price(self):
+        def grid(size, costs):
+            return Standard("GRID", "source", {"y1": FC(E)}, size=size, costs=costs, t=1)
+
+        with self.assertRaises(ValueError):  # buying and selling would pay off
+            grid(Size.max_of("y1", s_exist=1, reducible=True), Costs(c_inv=1, c_div=1))
+        with self.assertRaises(ValueError):  # c_div of a component that cannot be reduced
+            grid(Size.max_of("y1", s_exist=1), Costs(c_inv=1, c_div=0.5))
+        # without enlargement, any divestment price is allowed
+        grid(Size.max_of("y1", s_exist=1, s_max=1, reducible=True), Costs(c_div=5))
+
     def test_type_rules(self):
         with self.assertRaises(ValueError):
             Standard("S", "source", {"u1": FC(E)})

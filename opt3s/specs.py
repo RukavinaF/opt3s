@@ -29,7 +29,7 @@ class State:
 
 @dataclass
 class Size:
-    """How the size ``S_total = S_exist + S_new`` of a component is defined.
+    """How the size ``S_total = S_exist + S_inc - S_dec`` of a component is defined.
 
     ``rule`` is one of the cases of eq. (sizing1):
 
@@ -40,12 +40,22 @@ class Size:
     * ``"profile"``: no constraint, the size scales a DP/BP port, eq. (profile).
 
     ``s_max`` bounds the total size from above, ``S_total <= S_max``.
+    The increase ``S_inc >= 0`` is a decision variable if ``s_max`` exceeds
+    ``s_exist``.  The decrease ``S_dec >= 0`` is a decision variable only if the
+    component is ``reducible`` and has an existing size; its divestment price is
+    ``Costs.c_div``.
+
+    Both bounds of the total size, ``0 <= S_total <= S_max``, are posed as bounds
+    of the variables, ``S_dec <= S_exist`` and ``S_inc <= S_max - S_exist``.
+    This is equivalent at the optimum, since ``c_div < c_inv`` (checked by
+    ``Standard``) makes ``S_inc`` and ``S_dec`` never positive at the same time.
     """
 
     rule: str
     items: Sequence[str] = ()
     s_exist: float = 0.0
     s_max: float | None = None
+    reducible: bool = False
 
     RULES = ("ports", "port_sum", "states", "state_sum", "profile")
 
@@ -54,6 +64,8 @@ class Size:
             raise ValueError(f"unknown size rule {self.rule!r}, use one of {self.RULES}")
         if self.rule != "profile" and not self.items:
             raise ValueError(f"size rule {self.rule!r} needs ports or states")
+        if self.s_exist < 0:
+            raise ValueError(f"S_exist = {self.s_exist} is negative")
         if self.s_max is not None and self.s_max < self.s_exist:
             raise ValueError(f"S_max = {self.s_max} is below S_exist = {self.s_exist}")
         self.items = tuple(self.items)
@@ -80,9 +92,19 @@ class Size:
         return cls("profile", (), **kw)
 
     @property
-    def s_new_max(self) -> float:
-        """Upper bound of the enlargement ``S_new``."""
+    def s_inc_max(self) -> float:
+        """Upper bound of the increase ``S_inc``."""
         return math.inf if self.s_max is None else self.s_max - self.s_exist
+
+    @property
+    def s_dec_max(self) -> float:
+        """Upper bound of the decrease ``S_dec``, which gives ``S_total >= 0``."""
+        return self.s_exist if self.reducible else 0.0
+
+    @property
+    def fixed(self) -> bool:
+        """True if the size is the existing one, i.e., neither ``S_inc`` nor ``S_dec`` exists."""
+        return self.s_inc_max == 0 and self.s_dec_max == 0
 
 
 @dataclass
@@ -92,10 +114,14 @@ class Costs:
     ``degradation`` is ``"none"``, ``"cal"`` (calendar, eq. C_deg_cal), ``"use"``
     (with usage, eq. C_deg_use) or ``"cmb"`` (combined, eq. C_deg_total).
     Usage degradation needs ``c_deg_use`` and the degrading ports ``deg_ports``.
+    ``c_div`` is the divestment price per unit of ``S_dec``: positive if the
+    removed part is sold, negative if its decommissioning costs more than it is
+    worth.  It must be lower than ``c_inv`` if the component can also be enlarged.
     Operating prices, revenues and peak prices belong to ports.
     """
 
     c_inv: float = 0.0
+    c_div: float = 0.0
     c_mnt: float = 0.0
     c_rpl: float = 0.0
     n_lt: float | None = None
