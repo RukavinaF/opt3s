@@ -146,8 +146,21 @@ class Standard(Component):
         profile_ports = [p for p, s in self._ports.items() if s.abbrev in ("DP", "BP")]
         if profile_ports and (self.size is None or self.size.rule != "profile"):
             raise ValueError(f"{n}: ports {profile_ports} need Size.by_profile()")
-        if self.size is None and (self.costs.c_inv or self.costs.c_mnt):
+        if self.size is None and (self.costs.c_inv or self.costs.c_div or self.costs.c_mnt):
             raise ValueError(f"{n}: size-dependent costs without a size")
+        if self.costs.c_div and not (self.size is not None and self.size.s_dec_max > 0):
+            raise ValueError(f"{n}: c_div without a reducible existing size")
+        if (
+            self.size is not None
+            and self.size.s_dec_max > 0
+            and self.size.s_inc_max > 0
+            and self.costs.c_div >= self.costs.c_inv
+        ):
+            raise ValueError(
+                f"{n}: c_div = {self.costs.c_div} must be below c_inv = {self.costs.c_inv}, "
+                "so that the size is never increased and decreased at the same time "
+                "(with c_div > c_inv the LP is unbounded)"
+            )
         for p in self.costs.deg_ports:
             if p not in self._ports:
                 raise ValueError(f"{n}: degradation refers to unknown port {p!r}")

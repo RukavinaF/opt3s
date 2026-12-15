@@ -10,14 +10,14 @@ from .components import Component, Custom, Hub, Standard
 
 ACTIVE, INACTIVE = "x", "-"  # bullet and dash of the tables, kept ASCII for consoles
 COLUMNS = ["label", "type", "ports", "states", "size",
-           "C_inv", "C_mnt", "C_deg", "C_peak", "C_opr", "C_rev"]  # fmt: skip
+           "C_inv", "C_div", "C_mnt", "C_deg", "C_peak", "C_opr", "C_rev"]  # fmt: skip
 
 
 def _size(c: Standard) -> str:
     s = c.size
     if s is None:
         return INACTIVE
-    if s.s_new_max == 0:
+    if s.fixed:
         return "S_exist"
     if s.rule == "profile":
         return ACTIVE
@@ -29,10 +29,12 @@ def _size(c: Standard) -> str:
 
 def _costs(c: Standard) -> dict[str, str]:
     k = c.costs
-    expandable = c.size is not None and c.size.s_new_max > 0
+    expandable = c.size is not None and c.size.s_inc_max > 0
+    reducible = c.size is not None and c.size.s_dec_max > 0
     deg = {"none": INACTIVE, "cal": "cal", "use": "use", "cmb": "cmb"}[k.degradation]
     return {
         "C_inv": ACTIVE if k.c_inv and expandable else INACTIVE,
+        "C_div": ACTIVE if k.c_div and reducible else INACTIVE,
         "C_mnt": ACTIVE if k.c_mnt else INACTIVE,
         "C_deg": deg,
         "C_peak": ACTIVE if any(p.peak for p in c.ports.values()) else INACTIVE,

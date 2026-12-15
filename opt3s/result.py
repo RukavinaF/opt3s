@@ -41,7 +41,7 @@ class HubResult:
 
     # --- per component -------------------------------------------------------
     def costs(self) -> pd.DataFrame:
-        """Cost terms of every (sub)component in euros (per year except C_inv)."""
+        """Cost terms of every (sub)component in euros (per year except C_inv and C_div)."""
         rows = {
             name: {term: scalar(terms[term]) for term in COST_TERMS}
             for name, terms in self.built.costs.items()
@@ -58,7 +58,8 @@ class HubResult:
             rows[name] = {
                 "S_exist": s["S_exist"],
                 "S_max": np.nan if s["S_max"] is None else s["S_max"],
-                "S_new": scalar(s["S_new"]),
+                "S_inc": scalar(s["S_inc"]),
+                "S_dec": scalar(s["S_dec"]),
                 "S_total": scalar(s["S_total"]),
             }
         frame = pd.DataFrame.from_dict(rows, orient="index")

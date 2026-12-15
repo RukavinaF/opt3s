@@ -114,7 +114,7 @@ solve(built, solver="highs", options={"output_flag": False})
 
 result = HubResult(built)
 print(result.economics())  # CAPEX, OPEX, REV, annual profit, NPV
-print(result.sizes())      # S_exist, S_max, S_new, S_total per component
+print(result.sizes())      # S_exist, S_max, S_inc, S_dec, S_total per component
 print(result.amounts())    # annual amount through every port
 ```
 
@@ -131,7 +131,7 @@ and `result.costs()` the cost terms of every component.
 | `FC`, `UC` | port that is a free decision variable, or a given profile (uncontrollable) |
 | `LinComb`, `Profile`, `Amount`, `Other` | port defined (or, with `bounded=True`, bounded from above) by a linear combination of other ports of the component, by a profile scaled with the size, by amounts over time windows, or by a port of another component |
 | `State(alpha, sigma, gamma)` | a storage state with port coefficients, efficiency, and minimum relative to the size |
-| `Size`, `Costs`, `PeakBilling` | sizing rule with `S_exist` and `S_max`; investment, maintenance, replacement, and degradation costs; billing of peak power |
+| `Size`, `Costs`, `PeakBilling` | sizing rule with `S_exist`, `S_max`, and `reducible`, i.e., whether an existing size can be decreased; investment, divestment, maintenance, replacement, and degradation costs; billing of peak power |
 | `Horizon(start, n_days)`, `build`, `solve`, `HubResult` | horizon, LP formulation, solving, and evaluation of the solution |
 
 Port names are `u1, u2, ...` for inputs and `y1, y2, ...` for outputs, and

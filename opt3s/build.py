@@ -40,7 +40,7 @@ from .timegrid import (
     window_index,
 )
 
-COST_TERMS = ("C_inv", "C_mnt", "C_deg", "C_opr", "C_peak", "C_rev")
+COST_TERMS = ("C_inv", "C_div", "C_mnt", "C_deg", "C_opr", "C_peak", "C_rev")
 
 
 @dataclass
@@ -55,7 +55,7 @@ class BuiltHub:
     grids: dict[str, TimeGrid]
     ports: dict[str, Any]  # "COMP.port" -> variable / expression / parameter
     vectors: dict[str, str]  # "COMP.port" -> vector
-    sizes: dict[str, dict[str, Any]]  # COMP -> S_exist / S_max / S_new / S_total
+    sizes: dict[str, dict[str, Any]]  # COMP -> S_exist / S_max / S_inc / S_dec / S_total
     states: dict[str, Any]  # "COMP.x1" -> variable over k (x(1) .. x(N_h))
     costs: dict[str, dict[str, Any]]  # COMP -> C_inv ... C_rev, also for customs
     peaks: dict[str, Any]  # "COMP.port" -> peak variable over billing periods
@@ -255,7 +255,12 @@ def build(
             }
 
     tops = hub.components
-    b.CAPEX = _simplify(lsum(*(b.costs[c.name]["C_inv"] for c in tops)))
+    b.CAPEX = _simplify(  # net investment, eq. (totals)
+        lsum(
+            *(b.costs[c.name]["C_inv"] for c in tops),
+            *(-1 * b.costs[c.name]["C_div"] for c in tops),
+        )
+    )
     b.OPEX = _simplify(
         lsum(
             *(
@@ -286,17 +291,19 @@ def _define_size(b: BuiltHub, c: Standard) -> None:
     if c.size is None:
         return
     s = c.size
-    upper = s.s_new_max
-    if upper == 0:  # nothing to decide, the size is the existing one
-        s_new: Any = 0.0
-        s_total: Any = float(s.s_exist)
-    else:
-        s_new = b.backend.decision(f"{c.name}_S_new", lower=0.0, upper=upper)
-        s_total = s_new + s.s_exist
+    # eq. (S_total); a variable that cannot be positive is omitted, i.e., it is zero
+    s_inc: Any = 0.0
+    s_dec: Any = 0.0
+    if s.s_inc_max > 0:
+        s_inc = b.backend.decision(f"{c.name}_S_inc", lower=0.0, upper=s.s_inc_max)
+    if s.s_dec_max > 0:  # upper bound S_exist gives S_total >= 0
+        s_dec = b.backend.decision(f"{c.name}_S_dec", lower=0.0, upper=s.s_dec_max)
+    s_total: Any = lsum(s_inc, -1 * s_dec, float(s.s_exist)) if not s.fixed else float(s.s_exist)
     b.sizes[c.name] = {
         "S_exist": float(s.s_exist),
         "S_max": s.s_max,
-        "S_new": s_new,
+        "S_inc": s_inc,
+        "S_dec": s_dec,
         "S_total": s_total,
     }
 
@@ -512,7 +519,8 @@ def _flow_cost(b: BuiltHub, c: Standard, attr: str) -> Any:
 def _standard_costs(b: BuiltHub, c: Standard) -> dict[str, Any]:
     costs = c.costs
     size = b.sizes.get(c.name)
-    s_new = size["S_new"] if size else 0
+    s_inc = size["S_inc"] if size else 0
+    s_dec = size["S_dec"] if size else 0
     s_total = size["S_total"] if size else 0
     c_deg_cal = costs.c_deg_cal(b.n_dl)
 
@@ -532,7 +540,8 @@ def _standard_costs(b: BuiltHub, c: Standard) -> dict[str, Any]:
             b.backend.constrain(c_deg >= c_deg_cal * s_total, f"{c.name}_C_deg_cal")
 
     return {
-        "C_inv": costs.c_inv * s_new if costs.c_inv else 0,
+        "C_inv": costs.c_inv * s_inc if costs.c_inv else 0,
+        "C_div": costs.c_div * s_dec if costs.c_div else 0,
         "C_mnt": costs.c_mnt * s_total if costs.c_mnt else 0,
         "C_deg": c_deg,
         "C_opr": _flow_cost(b, c, "c_opr"),
