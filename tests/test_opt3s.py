@@ -244,8 +244,8 @@ class TestValidation(unittest.TestCase):
             Standard("B", "bus", {"u1": FC(E), "y1": FC(E)})
 
     def test_cycle(self):
-        a = Standard("A", "process", {"u1": Other("B.y1"), "y1": LinComb(E, {"u1": 1})}, t=1)
-        b = Standard("B", "process", {"u1": Other("A.y1"), "y1": LinComb(E, {"u1": 1})}, t=1)
+        a = Standard("A", "converter", {"u1": Other("B.y1"), "y1": LinComb(E, {"u1": 1})}, t=1)
+        b = Standard("B", "converter", {"u1": Other("A.y1"), "y1": LinComb(E, {"u1": 1})}, t=1)
         with self.assertRaisesRegex(ValueError, "circular"):
             build(Hub("h", [a, b]), Horizon(START, 1))
 
